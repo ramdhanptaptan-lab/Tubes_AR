@@ -19,6 +19,18 @@ public class ZetcilInspectScene : MonoBehaviour
     [Header("UI")]
     public TMP_Text titleText;
     public TMP_Text descriptionText;
+
+    [Header("Isi Kartu Terstruktur (opsional)")]
+    [Tooltip("Objek kotak hitam; disembunyikan kalau item tidak punya Key Value.")]
+    public GameObject keyBox;
+    public TMP_Text keyLabelText;
+    public TMP_Text keyValueText;
+    public TMP_Text keyNoteText;
+    [Tooltip("Satu TMP per bagian. Heading ke-1 dipasangkan dengan Body ke-1, dst. Bagian yang tidak terpakai disembunyikan.")]
+    public TMP_Text[] sectionHeadingTexts;
+    public TMP_Text[] sectionBodyTexts;
+    [Tooltip("Warna judul bagian bila semua bagian digabung ke satu teks (Description Text).")]
+    public string headingColorHex = "#9C2B1E";
     public Button closeButton;
     public Button zoomInButton;
     public Button zoomOutButton;
@@ -70,8 +82,7 @@ public class ZetcilInspectScene : MonoBehaviour
 
     private void BuildModel(ZetcilInspectable item)
     {
-        if (titleText != null) titleText.text = item.itemName;
-        if (descriptionText != null) descriptionText.text = item.description;
+        FillContent(item);
         if (stageRoot == null) return;
 
         pivot = new GameObject("InspectPivot");
@@ -103,6 +114,61 @@ public class ZetcilInspectScene : MonoBehaviour
         pivot.transform.localPosition = new Vector3(modelOffsetX, 0f, 0f);
         pivot.transform.localRotation = Quaternion.Euler(item.inspectStartRotation);
         pivot.transform.localScale = Vector3.one * fitScale;
+    }
+
+    // Mengisi semua teks kartu dari data item.
+    private void FillContent(ZetcilInspectable item)
+    {
+        string title = string.IsNullOrEmpty(item.caseTitle) ? item.itemName : item.caseTitle;
+        if (titleText != null) titleText.text = title;
+
+        // kotak kunci
+        bool hasKey = !string.IsNullOrEmpty(item.keyValue) || !string.IsNullOrEmpty(item.keyLabel);
+        if (keyBox != null) keyBox.SetActive(hasKey);
+        if (keyLabelText != null) keyLabelText.text = item.keyLabel;
+        if (keyValueText != null) keyValueText.text = item.keyValue;
+        if (keyNoteText != null) keyNoteText.text = item.keyNote;
+
+        bool hasSections = item.sections != null && item.sections.Length > 0;
+        bool perSectionUI = (sectionHeadingTexts != null && sectionHeadingTexts.Length > 0) ||
+                            (sectionBodyTexts != null && sectionBodyTexts.Length > 0);
+
+        if (hasSections && perSectionUI)
+        {
+            int slots = Mathf.Max(
+                sectionHeadingTexts != null ? sectionHeadingTexts.Length : 0,
+                sectionBodyTexts != null ? sectionBodyTexts.Length : 0);
+
+            for (int i = 0; i < slots; i++)
+            {
+                bool has = i < item.sections.Length;
+
+                if (sectionHeadingTexts != null && i < sectionHeadingTexts.Length && sectionHeadingTexts[i] != null)
+                {
+                    sectionHeadingTexts[i].gameObject.SetActive(has);
+                    if (has) sectionHeadingTexts[i].text = item.sections[i].heading;
+                }
+                if (sectionBodyTexts != null && i < sectionBodyTexts.Length && sectionBodyTexts[i] != null)
+                {
+                    sectionBodyTexts[i].gameObject.SetActive(has);
+                    if (has) sectionBodyTexts[i].text = item.sections[i].body;
+                }
+            }
+        }
+        else if (hasSections)
+        {
+            // semua bagian digabung ke satu teks, judul bagian diberi warna
+            string text = "";
+            foreach (InspectSection sec in item.sections)
+            {
+                text += "<color=" + headingColorHex + "><b>" + sec.heading + "</b></color>\n" + sec.body + "\n\n";
+            }
+            if (descriptionText != null) descriptionText.text = text.TrimEnd();
+        }
+        else
+        {
+            if (descriptionText != null) descriptionText.text = item.description;
+        }
     }
 
     void Update()

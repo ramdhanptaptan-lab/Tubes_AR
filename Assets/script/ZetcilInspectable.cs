@@ -1,13 +1,34 @@
 using UnityEngine;
 
+// Satu bagian keterangan: judul kecil + isi.
+[System.Serializable]
+public class InspectSection
+{
+    public string heading = "KORBAN";
+    [TextArea(2, 8)]
+    public string body = "";
+}
+
 // Pasang ke ROOT model 3D (anak dari Image Target).
-// Berisi nama dan keterangan item yang tampil di scene Inspect.
+// Berisi isi yang tampil di scene Inspect. Tampilan scene-nya sama untuk semua kartu,
+// hanya isi di sini yang berbeda.
 // Collider untuk deteksi ketukan dibuat otomatis kalau model belum punya.
 public class ZetcilInspectable : MonoBehaviour
 {
-    [Header("Informasi Item")]
+    [Header("Judul")]
     public string itemName = "Nama Item";
+    [Tooltip("Judul di bar atas scene Inspect, misal 'KASUS 06: GENSET KAMAR MAYAT'. Kosong = pakai Item Name.")]
+    public string caseTitle = "";
 
+    [Header("Kotak Kunci (opsional, kotak hitam di kartu)")]
+    public string keyLabel = "";
+    public string keyValue = "";
+    public string keyNote = "";
+
+    [Header("Bagian Keterangan")]
+    public InspectSection[] sections = new InspectSection[0];
+
+    [Header("Keterangan Sederhana (dipakai bila Bagian Keterangan kosong)")]
     [TextArea(4, 12)]
     public string description = "Keterangan item ditulis di sini.";
 

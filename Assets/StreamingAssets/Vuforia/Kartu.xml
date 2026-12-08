@@ -1,9 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <QCARConfig>
   <Tracking>
+    <ImageTarget name="trias3MS6" size="1.000000 2.359882" />
+    <ImageTarget name="trias2MS6" size="1.000000 2.359882" />
+    <ImageTarget name="trias1MS6" size="1.000000 2.359882" />
+    <ImageTarget name="trias3MS5" size="1.000000 1.777778" />
+    <ImageTarget name="trias2MS5" size="1.000000 1.777778" />
+    <ImageTarget name="trias1MS5" size="1.000000 1.777778" />
+    <ImageTarget name="trias3MS4" size="1.000000 1.777778" />
+    <ImageTarget name="trias2MS4" size="1.000000 1.777778" />
+    <ImageTarget name="trias1MS4" size="1.000000 1.777778" />
+    <ImageTarget name="trias3MS3" size="1.000000 1.777778" />
+    <ImageTarget name="trias2MS3" size="1.000000 1.777778" />
+    <ImageTarget name="trias1MS3" size="1.000000 1.777778" />
+    <ImageTarget name="trias3MS2" size="1.000000 1.777778" />
+    <ImageTarget name="trias2MS2" size="1.000000 1.777778" />
+    <ImageTarget name="trias1MS2" size="1.000000 1.777778" />
+    <ImageTarget name="trias3MS1" size="1.000000 2.359882" />
+    <ImageTarget name="trias2MS1" size="1.000000 2.359882" />
+    <ImageTarget name="trias1MS1" size="1.000000 2.359882" />
+    <ImageTarget name="Misi1" size="1.000000 2.359882" />
+    <ImageTarget name="misi4" size="1.000000 1.777778" />
+    <ImageTarget name="misi2" size="1.000000 2.359882" />
+    <ImageTarget name="misi3" size="1.000000 2.359882" />
+    <ImageTarget name="misi5" size="1.000000 2.359882" />
     <ImageTarget name="Misi6" size="1.000000 2.359882" />
-    <ImageTarget name="trias3" size="1.000000 2.359882" />
-    <ImageTarget name="trias2" size="1.000000 2.359882" />
-    <ImageTarget name="trias1" size="1.000000 2.359882" />
   </Tracking>
 </QCARConfig>
