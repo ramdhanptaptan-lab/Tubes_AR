@@ -11,9 +11,10 @@ using UnityEngine.UI;
 public class PersonaNoirButtonEffect : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
 {
     [Header("Motion Settings")]
-    public Vector2 hoverOffset = new Vector2(-20f, 3f);
-    public float hoverScale = 1.045f;
-    public float hoverTiltDelta = 1.2f;
+    public RectTransform motionTarget;
+    public Vector2 hoverOffset = Vector2.zero;
+    public float hoverScale = 1.05f;
+    public float hoverTiltDelta = 0f;
     public float snapSpeed = 18f;
 
     [Header("Visual Swap (Opsional)")]
@@ -31,6 +32,7 @@ public class PersonaNoirButtonEffect : MonoBehaviour, IPointerEnterHandler, IPoi
     private bool _initialized;
     private bool _isHovered;
     private bool _isPressed;
+    private float _lastSfxTime = -1f;
 
     private void Awake()
     {
@@ -46,7 +48,7 @@ public class PersonaNoirButtonEffect : MonoBehaviour, IPointerEnterHandler, IPoi
     private void CaptureBaseTransform()
     {
         if (_initialized) return;
-        _rt = GetComponent<RectTransform>();
+        _rt = motionTarget != null ? motionTarget : GetComponent<RectTransform>();
         if (_rt != null)
         {
             _baseAnchoredPos = _rt.anchoredPosition;
@@ -67,17 +69,33 @@ public class PersonaNoirButtonEffect : MonoBehaviour, IPointerEnterHandler, IPoi
         float targetRot = _baseRotZ + (_isHovered ? hoverTiltDelta : 0f);
 
         float t = 1f - Mathf.Exp(-snapSpeed * Time.unscaledDeltaTime);
-        _rt.anchoredPosition = Vector2.Lerp(_rt.anchoredPosition, targetPos, t);
-        _rt.localScale = Vector3.Lerp(_rt.localScale, targetScale, t);
+        if (Vector2.SqrMagnitude(_rt.anchoredPosition - targetPos) > 0.001f)
+            _rt.anchoredPosition = Vector2.Lerp(_rt.anchoredPosition, targetPos, t);
+        else
+            _rt.anchoredPosition = targetPos;
+
+        if (Vector3.SqrMagnitude(_rt.localScale - targetScale) > 0.00001f)
+            _rt.localScale = Vector3.Lerp(_rt.localScale, targetScale, t);
+        else
+            _rt.localScale = targetScale;
+
         Quaternion targetQuat = Quaternion.Euler(0f, 0f, targetRot);
-        _rt.localRotation = Quaternion.Lerp(_rt.localRotation, targetQuat, t);
+        if (Quaternion.Angle(_rt.localRotation, targetQuat) > 0.01f)
+            _rt.localRotation = Quaternion.Lerp(_rt.localRotation, targetQuat, t);
+        else
+            _rt.localRotation = targetQuat;
     }
 
     public void OnPointerEnter(PointerEventData eventData)
     {
+        if (_isHovered) return;
         _isHovered = true;
         ApplyVisualState(true);
-        if (AudioManager.Instance != null) AudioManager.Instance.PlayHoverSFX();
+        if (GetComponent<ButtonHoverSound>() == null && AudioManager.Instance != null && Time.unscaledTime - _lastSfxTime > 0.08f)
+        {
+            _lastSfxTime = Time.unscaledTime;
+            AudioManager.Instance.PlayHoverSFX();
+        }
     }
 
     public void OnPointerExit(PointerEventData eventData)

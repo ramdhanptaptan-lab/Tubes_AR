@@ -91,6 +91,9 @@ public static class MainMenuTrialBuilder
         Sprite titleBadge = LoadSprite("Assets/Sprites/P5Noir/P5_Title_Badge.png");
         Sprite gearSprite = LoadSprite("Assets/Sprites/P5Noir/P5_Corner_Gear.png");
         Sprite pillSprite = LoadSprite("Assets/Sprites/P5Noir/P5_Corner_Pill.png");
+        Sprite lightningBolt = LoadSprite("Assets/Sprites/P5Noir/P5_LightningBolt.png");
+        Sprite flameLogo = LoadSprite("Assets/Sprites/LogoTeam.png");
+        AudioClip thunderClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/sfx_thunder.wav");
 
         // 1. Root Canvas (1920 x 1080)
         GameObject canvasObj = new GameObject("MainMenuCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -103,10 +106,20 @@ public static class MainMenuTrialBuilder
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
         scaler.matchWidthOrHeight = 0.5f;
 
-        // 2. L.A. Noire Backdrop + Hospital Clock Tower + RainEffect
+        // 2. L.A. Noire Backdrop + Petir + Hospital Clock Tower + Lampu Jendela + RainEffect
         GameObject skyBg = CreateImage("NoirSky", canvasObj.transform, null, ColorNoir);
         StretchFull(skyBg.GetComponent<RectTransform>());
         skyBg.GetComponent<Image>().raycastTarget = false;
+
+        GameObject boltObj = CreateImage("P5_LightningBolt", canvasObj.transform, lightningBolt, new Color(0.95f, 0.98f, 1f, 0f));
+        RectTransform boltRt = boltObj.GetComponent<RectTransform>();
+        boltRt.anchorMin = new Vector2(0.5f, 1f);
+        boltRt.anchorMax = new Vector2(0.5f, 1f);
+        boltRt.pivot = new Vector2(0.5f, 1f);
+        boltRt.anchoredPosition = new Vector2(-120f, -20f);
+        boltRt.sizeDelta = new Vector2(240f, 540f);
+        boltObj.GetComponent<Image>().preserveAspect = true;
+        boltObj.GetComponent<Image>().raycastTarget = false;
 
         GameObject hospitalObj = CreateImage("HospitalNoirArt", canvasObj.transform, hospitalBg, Color.white);
         RectTransform hospRt = hospitalObj.GetComponent<RectTransform>();
@@ -114,6 +127,32 @@ public static class MainMenuTrialBuilder
         hospRt.anchoredPosition = new Vector2(-110f, -20f);
         hospitalObj.GetComponent<Image>().preserveAspect = true;
         hospitalObj.GetComponent<Image>().raycastTarget = false;
+
+        GameObject winDark = CreateImage("WindowDarkCover", hospitalObj.transform, null, new Color(0.055f, 0.06f, 0.075f, 0.96f));
+        RectTransform wdRt = winDark.GetComponent<RectTransform>();
+        wdRt.anchorMin = new Vector2(0.254f, 0.405f);
+        wdRt.anchorMax = new Vector2(0.280f, 0.468f);
+        wdRt.offsetMin = Vector2.zero;
+        wdRt.offsetMax = Vector2.zero;
+        winDark.GetComponent<Image>().raycastTarget = false;
+
+        GameObject winGlow = CreateImage("WindowLightOverlay", hospitalObj.transform, null, new Color(0.94f, 0.71f, 0.16f, 0.85f));
+        RectTransform wgRt = winGlow.GetComponent<RectTransform>();
+        wgRt.anchorMin = new Vector2(0.254f, 0.405f);
+        wgRt.anchorMax = new Vector2(0.280f, 0.468f);
+        wgRt.offsetMin = Vector2.zero;
+        wgRt.offsetMax = Vector2.zero;
+        winGlow.GetComponent<Image>().raycastTarget = false;
+
+        GameObject flashObj = CreateImage("LightningFlashOverlay", canvasObj.transform, null, new Color(0.92f, 0.96f, 1f, 0f));
+        StretchFull(flashObj.GetComponent<RectTransform>());
+        flashObj.GetComponent<Image>().raycastTarget = false;
+
+        NoirWeatherEffects weather = canvasObj.AddComponent<NoirWeatherEffects>();
+        weather.lightningFlashOverlay = flashObj.GetComponent<Image>();
+        weather.lightningBoltImage = boltObj.GetComponent<Image>();
+        weather.thunderClip = thunderClip;
+        weather.windowLightOverlay = winGlow.GetComponent<Image>();
 
         GameObject rainObj = new GameObject("EfekHujan", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage), typeof(RainEffect));
         rainObj.transform.SetParent(canvasObj.transform, false);
@@ -193,6 +232,20 @@ public static class MainMenuTrialBuilder
         mpRt.pivot = new Vector2(1f, 0.5f);
         mpRt.anchoredPosition = new Vector2(-84f, -30f);
         mpRt.sizeDelta = new Vector2(620f, 540f);
+
+        if (flameLogo != null)
+        {
+            GameObject logoObj = CreateImage("Logo_FlameSpin", menuPanel.transform, flameLogo, Color.white);
+            RectTransform lRt = logoObj.GetComponent<RectTransform>();
+            lRt.anchorMin = new Vector2(1f, 0.5f);
+            lRt.anchorMax = new Vector2(1f, 0.5f);
+            lRt.pivot = new Vector2(0.5f, 0.5f);
+            lRt.anchoredPosition = new Vector2(-265f, 292f);
+            lRt.sizeDelta = new Vector2(118f, 118f);
+            logoObj.GetComponent<Image>().preserveAspect = true;
+            logoObj.GetComponent<Image>().raycastTarget = false;
+            logoObj.AddComponent<SpinLogoEffect>();
+        }
 
         Button btnStart = CreateP5BladeButton(
             "Btn_Start", menuPanel.transform, bladePrimary, bladePrimary,
@@ -322,7 +375,7 @@ public static class MainMenuTrialBuilder
         Color hoverTextCol,
         Color indexCol)
     {
-        GameObject go = CreateImage(name, parent, normalSpr, Color.white);
+        GameObject go = CreateImage(name, parent, null, new Color(0f, 0f, 0f, 0f));
         RectTransform rt = go.GetComponent<RectTransform>();
         rt.anchorMin = new Vector2(1f, 0.5f);
         rt.anchorMax = new Vector2(1f, 0.5f);
@@ -334,7 +387,11 @@ public static class MainMenuTrialBuilder
         Button btn = go.AddComponent<Button>();
         btn.transition = Selectable.Transition.None;
 
-        TMP_Text idxTxt = CreateTMP("Index", go.transform, monoFont, indexCode, 22f, FontStyles.Bold, indexCol, TextAlignmentOptions.Center);
+        GameObject visual = CreateImage("Visual", go.transform, normalSpr, Color.white);
+        StretchFull(visual.GetComponent<RectTransform>());
+        visual.GetComponent<Image>().raycastTarget = false;
+
+        TMP_Text idxTxt = CreateTMP("Index", visual.transform, monoFont, indexCode, 22f, FontStyles.Bold, indexCol, TextAlignmentOptions.Center);
         idxTxt.rectTransform.anchorMin = new Vector2(0f, 0f);
         idxTxt.rectTransform.anchorMax = new Vector2(0f, 1f);
         idxTxt.rectTransform.pivot = new Vector2(0f, 0.5f);
@@ -342,7 +399,7 @@ public static class MainMenuTrialBuilder
         idxTxt.rectTransform.sizeDelta = new Vector2(68f, 0f);
         idxTxt.raycastTarget = false;
 
-        TMP_Text lbl = CreateTMP("Label", go.transform, displayFont, title, 34f, FontStyles.Bold, normalTextCol, TextAlignmentOptions.Left);
+        TMP_Text lbl = CreateTMP("Label", visual.transform, displayFont, title, 34f, FontStyles.Bold, normalTextCol, TextAlignmentOptions.Left);
         lbl.characterSpacing = 4f;
         lbl.rectTransform.anchorMin = new Vector2(0f, 0f);
         lbl.rectTransform.anchorMax = new Vector2(1f, 1f);
@@ -351,7 +408,11 @@ public static class MainMenuTrialBuilder
         lbl.raycastTarget = false;
 
         PersonaNoirButtonEffect fx = go.AddComponent<PersonaNoirButtonEffect>();
-        fx.targetImage = go.GetComponent<Image>();
+        fx.motionTarget = visual.GetComponent<RectTransform>();
+        fx.hoverOffset = new Vector2(-22f, 3f);
+        fx.hoverScale = 1.06f;
+        fx.hoverTiltDelta = 1.5f;
+        fx.targetImage = visual.GetComponent<Image>();
         fx.normalSprite = normalSpr;
         fx.hoverSprite = hoverSpr;
         fx.mainLabel = lbl;
@@ -364,9 +425,9 @@ public static class MainMenuTrialBuilder
     private static void AddSubtleCornerHover(GameObject go, TMP_Text label, Color normalCol, Color hoverCol)
     {
         PersonaNoirButtonEffect fx = go.AddComponent<PersonaNoirButtonEffect>();
-        fx.hoverOffset = new Vector2(0f, -4f);
-        fx.hoverScale = 1.07f;
-        fx.hoverTiltDelta = -1.5f;
+        fx.hoverOffset = Vector2.zero;
+        fx.hoverScale = 1.06f;
+        fx.hoverTiltDelta = 0f;
         fx.mainLabel = label;
         fx.normalTextColor = normalCol;
         fx.hoverTextColor = hoverCol;
@@ -633,8 +694,7 @@ public static class MainMenuTrialBuilder
 
         TMP_Text l3 = CreateTMP("LblSugg", container.transform, displayFont, "ISI USULAN / KRITIK (WAJIB, MIN. 10 KARAKTER)", 16f, FontStyles.Bold, ColorInk, TextAlignmentOptions.Left);
         SetTopStretch(l3.rectTransform, new Vector2(0f, -168f), new Vector2(0f, 22f));
-        suggestionInput = BuildSimpleInput("Input_Suggestion", container.transform, bodyFont, "Tulis usulan perbaikan aturan di sini...", new Vector2(0f, -194f), new Vector2(0f, 180f), true);
-        suggestionInput.GetComponent<RectTransform>().anchorMax = new Vector2(1f, 1f);
+        suggestionInput = BuildSimpleInput("Input_Suggestion", container.transform, bodyFont, "Tulis usulan perbaikan aturan di sini...", new Vector2(0f, -194f), new Vector2(0f, 180f), true, true);
 
         statusText = CreateTMP("StatusText", container.transform, bodyFont, "", 15f, FontStyles.Bold, ColorInk, TextAlignmentOptions.Left);
         statusText.rectTransform.anchorMin = new Vector2(0f, 0f);
@@ -660,9 +720,9 @@ public static class MainMenuTrialBuilder
         canFx.mainLabel = cancelLbl;
         canFx.normalTextColor = ColorInk;
         canFx.hoverTextColor = Color.white;
-        canFx.hoverOffset = new Vector2(0f, 4f);
-        canFx.hoverScale = 1.05f;
-        canFx.hoverTiltDelta = 2f;
+        canFx.hoverOffset = Vector2.zero;
+        canFx.hoverScale = 1.04f;
+        canFx.hoverTiltDelta = 0f;
 
         GameObject subGo = CreateImage("Btn_SubmitProposal", container.transform, bladePrimary, bladePrimary != null ? Color.white : ColorCrimson);
         RectTransform subRt = subGo.GetComponent<RectTransform>();
@@ -681,9 +741,9 @@ public static class MainMenuTrialBuilder
         subFx.mainLabel = submitLabel;
         subFx.normalTextColor = Color.white;
         subFx.hoverTextColor = ColorGold;
-        subFx.hoverOffset = new Vector2(0f, 4f);
-        subFx.hoverScale = 1.06f;
-        subFx.hoverTiltDelta = -2f;
+        subFx.hoverOffset = Vector2.zero;
+        subFx.hoverScale = 1.04f;
+        subFx.hoverTiltDelta = 0f;
 
         return modal;
     }
@@ -701,11 +761,22 @@ public static class MainMenuTrialBuilder
         if (modalPanduan != null)
         {
             Transform db = modalPanduan.transform.Find("DialogBox") ?? modalPanduan.transform;
-            ApplyPersona5BackdropAndFrame(modalPanduan, db, displayFont, monoFont, "CASEFILE // 01", "PANDUAN BERMAIN", -1.1f, ColorCrimson);
+            ApplyPersona5BackdropAndFrame(modalPanduan, db, displayFont, monoFont, "", "", -1.0f, ColorCrimson, false);
 
             string[] tabNames = { "Btn_Cerita", "Btn_Persiapan", "Btn_Penjelasan", "Btn_Cara", "Btn_Menang/kalah" };
-            float[] xOffsets = { -10f, 4f, -6f, 8f, -4f };
-            float[] tilts = { 1.4f, -1.0f, 1.2f, -1.3f, 0.9f };
+            Transform tabContainer = null;
+            Transform firstTab = FindRecursive(modalPanduan.transform, tabNames[0]);
+            if (firstTab != null) tabContainer = firstTab.parent;
+            if (tabContainer != null)
+            {
+                RectTransform tcRt = tabContainer.GetComponent<RectTransform>();
+                if (tcRt != null) LayoutRebuilder.ForceRebuildLayoutImmediate(tcRt);
+                VerticalLayoutGroup vlg = tabContainer.GetComponent<VerticalLayoutGroup>();
+                if (vlg != null) vlg.enabled = false;
+            }
+
+            float[] xOffsets = { 4f, 7f, 4f, 7f, 4f };
+            float[] tilts = { 0.6f, -0.5f, 0.6f, -0.5f, 0.5f };
             for (int i = 0; i < tabNames.Length; i++)
             {
                 Transform t = FindRecursive(modalPanduan.transform, tabNames[i]);
@@ -716,10 +787,10 @@ public static class MainMenuTrialBuilder
                     rt.anchoredPosition += new Vector2(xOffsets[i], 0f);
                     rt.localRotation = Quaternion.Euler(0f, 0f, tilts[i]);
                 }
-                AddModalButtonHover(t.gameObject, null, Color.white, Color.white, 1.05f, 1.5f, new Vector2(10f, 0f));
+                AddModalButtonHover(t.gameObject, null, Color.white, Color.white, 1.06f, 0f, Vector2.zero);
             }
             if (btnClosePanduan != null)
-                AddModalButtonHover(btnClosePanduan.gameObject, null, Color.white, Color.white, 1.07f, -2f);
+                AddModalButtonHover(btnClosePanduan.gameObject, null, Color.white, Color.white, 1.04f, 0f, Vector2.zero);
         }
 
         if (modalSettings != null)
@@ -734,7 +805,7 @@ public static class MainMenuTrialBuilder
             }
             ApplyPersona5BackdropAndFrame(modalSettings, db, displayFont, monoFont, "SYSTEM // CONFIG", "PENGATURAN", -1.4f, ColorCrimson);
             if (btnCloseSettings != null)
-                AddModalButtonHover(btnCloseSettings.gameObject, null, Color.white, Color.white, 1.07f, -2f);
+                AddModalButtonHover(btnCloseSettings.gameObject, null, Color.white, Color.white, 1.04f, 0f, Vector2.zero);
         }
 
         if (modalAbout != null)
@@ -749,7 +820,7 @@ public static class MainMenuTrialBuilder
             }
             ApplyPersona5BackdropAndFrame(modalAbout, db, displayFont, monoFont, "ARCHIVE // CREW", "TIM PENGEMBANG", 1.2f, ColorGold);
             if (btnCloseAbout != null)
-                AddModalButtonHover(btnCloseAbout.gameObject, null, Color.white, Color.white, 1.07f, 2f);
+                AddModalButtonHover(btnCloseAbout.gameObject, null, Color.white, Color.white, 1.04f, 0f, Vector2.zero);
         }
     }
 
@@ -761,12 +832,13 @@ public static class MainMenuTrialBuilder
         string tagCode,
         string headerTitle,
         float tiltZ,
-        Color accentColor)
+        Color accentColor,
+        bool showRibbon = true)
     {
         if (modal == null) return;
 
         Image bgImg = modal.GetComponent<Image>();
-        if (bgImg != null) bgImg.color = new Color(0.03f, 0.03f, 0.045f, 0.90f);
+        if (bgImg != null) bgImg.color = new Color(0.03f, 0.03f, 0.045f, 0.93f);
 
         GameObject slash = CreateImage("P5_ModalSlash", modal.transform, null, new Color(ColorCrimson.r, ColorCrimson.g, ColorCrimson.b, 0.85f));
         slash.transform.SetAsFirstSibling();
@@ -807,15 +879,17 @@ public static class MainMenuTrialBuilder
             shadow.GetComponent<Image>().raycastTarget = false;
         }
 
+        if (!showRibbon) return;
+
         GameObject ribbon = CreateImage("P5_ModalHeaderRibbon", dialogBox, null, ColorInk);
         ribbon.transform.SetAsLastSibling();
         RectTransform rbRt = ribbon.GetComponent<RectTransform>();
-        rbRt.anchorMin = new Vector2(0f, 1f);
-        rbRt.anchorMax = new Vector2(0f, 1f);
-        rbRt.pivot = new Vector2(0f, 0.5f);
-        rbRt.anchoredPosition = new Vector2(18f, 10f);
-        rbRt.sizeDelta = new Vector2(390f, 44f);
-        rbRt.localRotation = Quaternion.Euler(0f, 0f, 2.2f);
+        rbRt.anchorMin = new Vector2(0.5f, 1f);
+        rbRt.anchorMax = new Vector2(0.5f, 1f);
+        rbRt.pivot = new Vector2(0.5f, 0.5f);
+        rbRt.anchoredPosition = new Vector2(0f, 10f);
+        rbRt.sizeDelta = new Vector2(380f, 40f);
+        rbRt.localRotation = Quaternion.Euler(0f, 0f, 1.6f);
         ribbon.GetComponent<Image>().raycastTarget = false;
 
         GameObject ribbonAccent = CreateImage("P5_RibbonAccent", ribbon.transform, null, accentColor);
@@ -862,25 +936,32 @@ public static class MainMenuTrialBuilder
         fx.hoverTextColor = hoverCol;
     }
 
-    private static TMP_InputField BuildSimpleInput(string name, Transform parent, TMP_FontAsset font, string placeholder, Vector2 pos, Vector2 size, bool multi)
+    private static TMP_InputField BuildSimpleInput(string name, Transform parent, TMP_FontAsset font, string placeholder, Vector2 pos, Vector2 size, bool multi, bool stretchWidth = false)
     {
         GameObject root = CreateImage(name, parent, null, ColorCream);
-        SetTopLeft(root.GetComponent<RectTransform>(), pos, size);
+        if (stretchWidth)
+            SetTopStretch(root.GetComponent<RectTransform>(), pos, size);
+        else
+            SetTopLeft(root.GetComponent<RectTransform>(), pos, size);
 
-        GameObject ta = new GameObject("Text Area", typeof(RectTransform), typeof(RectMask2D));
+        GameObject ta = new GameObject("Text Area", typeof(RectTransform));
         ta.transform.SetParent(root.transform, false);
         RectTransform taRt = ta.GetComponent<RectTransform>();
-        StretchFull(taRt, 10f);
+        StretchFull(taRt, 12f);
 
-        TMP_Text ph = CreateTMP("Placeholder", ta.transform, font, placeholder, 15f, FontStyles.Italic, ColorMuted, multi ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.Left);
+        TMP_Text ph = CreateTMP("Placeholder", ta.transform, font, placeholder, 16f, FontStyles.Italic, ColorMuted, multi ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.Left);
         StretchFull(ph.rectTransform);
-        TMP_Text tx = CreateTMP("Text", ta.transform, font, "", 15f, FontStyles.Normal, ColorInk, multi ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.Left);
+        TMP_Text tx = CreateTMP("Text", ta.transform, font, "", 16f, FontStyles.Normal, ColorInk, multi ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.Left);
+        tx.overflowMode = TextOverflowModes.Truncate;
         StretchFull(tx.rectTransform);
 
         TMP_InputField inp = root.AddComponent<TMP_InputField>();
         inp.textViewport = taRt;
         inp.textComponent = tx;
         inp.placeholder = ph;
+        inp.customCaretColor = true;
+        inp.caretColor = ColorInk;
+        inp.selectionColor = new Color(ColorCrimson.r, ColorCrimson.g, ColorCrimson.b, 0.25f);
         inp.lineType = multi ? TMP_InputField.LineType.MultiLineNewline : TMP_InputField.LineType.SingleLine;
         return inp;
     }
