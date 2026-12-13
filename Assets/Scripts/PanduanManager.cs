@@ -33,6 +33,9 @@ public class PanduanManager : MonoBehaviour
     [Header("Tab Awal saat Modal Dibuka")]
     [SerializeField] private int defaultTabIndex = 0;
 
+    [Header("Mode API Dinamis (Matikan Gambar Statis)")]
+    [SerializeField] private bool useDynamicApiRules = true;
+
     private void Awake()
     {
         for (int i = 0; i < daftarTab.Count; i++)
@@ -76,7 +79,7 @@ public class PanduanManager : MonoBehaviour
 
             if (tab.gambarIsi != null)
             {
-                tab.gambarIsi.SetActive(isActive);
+                tab.gambarIsi.SetActive(!useDynamicApiRules && isActive);
             }
 
             UpdateVisualTombol(tab, isActive);
