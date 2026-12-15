@@ -95,7 +95,7 @@ public class MainMenuController : MonoBehaviour
         // Minta izin kamera Android sebelum masuk ke scene AR
         ARCameraPermissionHelper.RequestCameraPermission();
 
-        SceneManager.LoadScene(gameplaySceneName);
+        SceneFadeTransition.LoadScene(gameplaySceneName);
     }
 
     public void OnGuideClicked()
@@ -144,7 +144,7 @@ public class MainMenuController : MonoBehaviour
     {
         if (modal != null)
         {
-            modal.SetActive(false);
+            ModalPoliceTapeReveal.CloseModal(modal);
             if (AudioManager.Instance != null) AudioManager.Instance.PlayModalCloseSFX();
         }
     }

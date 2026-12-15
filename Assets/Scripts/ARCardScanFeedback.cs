@@ -20,7 +20,19 @@ public class ARCardScanFeedback : MonoBehaviour
     private Coroutine _activeRoutine;
     private float _lastScanTime = -10f;
 
+    private static bool _hookedSceneLoad;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void RegisterSceneHook()
+    {
+        if (!_hookedSceneLoad)
+        {
+            _hookedSceneLoad = true;
+            SceneManager.sceneLoaded += (_, __) => AutoInstallInARScene();
+        }
+        AutoInstallInARScene();
+    }
+
     private static void AutoInstallInARScene()
     {
         string sceneName = SceneManager.GetActiveScene().name;
@@ -81,7 +93,7 @@ public class ARCardScanFeedback : MonoBehaviour
     {
         if (AudioManager.Instance != null)
         {
-            AudioManager.Instance.PlayShutterSFX();
+            AudioManager.Instance.PlayAttackSFX();
         }
 
         if (_activeRoutine != null) StopCoroutine(_activeRoutine);

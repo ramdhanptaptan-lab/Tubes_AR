@@ -18,7 +18,7 @@ public class RulesAndProposalManager : MonoBehaviour
     private const string PREF_CACHED_RULES = "FORENSIC_CACHED_RULES_JSON";
 
     [Header("Konfigurasi API Laravel")]
-    [SerializeField] private string apiBaseUrl = "http://127.0.0.1:8000";
+    [SerializeField] private string apiBaseUrl = "http://kelompok21.202.10.47.91.sslip.io";
 
     [Header("Panel Panduan Dinamis (Dari GET /api/rules)")]
     [SerializeField] private TMP_Text panduanProtocolText;
@@ -47,6 +47,8 @@ public class RulesAndProposalManager : MonoBehaviour
     private readonly List<RuleItem> _rules = new List<RuleItem>();
     private int _activeRuleIndex = 0;
     private bool _isSubmitting = false;
+    private bool _wasPanduanVisible = false;
+    private bool _isFetchingRules = false;
 
     private void Awake()
     {
@@ -99,8 +101,27 @@ public class RulesAndProposalManager : MonoBehaviour
         StartCoroutine(FetchRulesFromServer());
     }
 
+    private void Update()
+    {
+        bool isPanduanVisible = panduanRuleBodyText != null && panduanRuleBodyText.gameObject.activeInHierarchy;
+        if (isPanduanVisible && !_wasPanduanVisible)
+        {
+            RefreshRulesFromServer();
+        }
+        _wasPanduanVisible = isPanduanVisible;
+    }
+
+    public void RefreshRulesFromServer()
+    {
+        if (!_isFetchingRules)
+        {
+            StartCoroutine(FetchRulesFromServer());
+        }
+    }
+
     private IEnumerator FetchRulesFromServer()
     {
+        _isFetchingRules = true;
         if (panduanSyncStatusText != null)
             panduanSyncStatusText.text = "PROTOTIPE AKADEMIK • Menyinkronkan peraturan dari server...";
 
@@ -132,6 +153,7 @@ public class RulesAndProposalManager : MonoBehaviour
                         : "PROTOTIPE AKADEMIK • Server belum terhubung";
             }
         }
+        _isFetchingRules = false;
     }
 
     private void LoadRulesFromCache()
@@ -273,7 +295,7 @@ public class RulesAndProposalManager : MonoBehaviour
         if (modalUsulan == null) return;
         if (AudioManager.Instance != null) AudioManager.Instance.PlayModalCloseSFX();
 
-        modalUsulan.SetActive(false);
+        ModalPoliceTapeReveal.CloseModal(modalUsulan);
     }
 
     private void OnSubmitProposalClicked()

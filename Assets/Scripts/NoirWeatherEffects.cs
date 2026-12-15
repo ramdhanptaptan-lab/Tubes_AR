@@ -23,6 +23,13 @@ public class NoirWeatherEffects : MonoBehaviour
     public float minOffDuration = 1.5f;
     public float maxOffDuration = 4.5f;
 
+    private bool _alignedWindows;
+
+    private void Start()
+    {
+        AlignWindowsToPreservedSprite();
+    }
+
     private void OnEnable()
     {
         if (lightningFlashOverlay != null) SetAlpha(lightningFlashOverlay, 0f);
@@ -30,6 +37,50 @@ public class NoirWeatherEffects : MonoBehaviour
 
         StartCoroutine(LightningRoutine());
         StartCoroutine(WindowFlickerRoutine());
+    }
+
+    private void AlignWindowsToPreservedSprite()
+    {
+        if (_alignedWindows || windowLightOverlay == null) return;
+        _alignedWindows = true;
+
+        Transform parent = windowLightOverlay.transform.parent;
+        if (parent == null) return;
+
+        Image parentImg = parent.GetComponent<Image>();
+        RectTransform parentRt = parent as RectTransform;
+        if (parentImg == null || parentImg.sprite == null || !parentImg.preserveAspect || parentRt == null) return;
+
+        Canvas.ForceUpdateCanvases();
+        Rect pr = parentRt.rect;
+        if (pr.width <= 1f || pr.height <= 1f) return;
+
+        float rectAspect = pr.width / pr.height;
+        float spriteAspect = parentImg.sprite.rect.width / parentImg.sprite.rect.height;
+        if (Mathf.Abs(rectAspect - spriteAspect) < 0.01f) return;
+
+        float u0 = 0f, uScale = 1f, v0 = 0f, vScale = 1f;
+        if (rectAspect > spriteAspect)
+        {
+            uScale = spriteAspect / rectAspect;
+            u0 = (1f - uScale) * 0.5f;
+        }
+        else
+        {
+            vScale = rectAspect / spriteAspect;
+            v0 = (1f - vScale) * 0.5f;
+        }
+
+        Transform darkCover = parent.Find("WindowDarkCover");
+        RemapAnchors(darkCover as RectTransform, u0, uScale, v0, vScale);
+        RemapAnchors(windowLightOverlay.rectTransform, u0, uScale, v0, vScale);
+    }
+
+    private static void RemapAnchors(RectTransform rt, float u0, float uScale, float v0, float vScale)
+    {
+        if (rt == null) return;
+        rt.anchorMin = new Vector2(u0 + rt.anchorMin.x * uScale, v0 + rt.anchorMin.y * vScale);
+        rt.anchorMax = new Vector2(u0 + rt.anchorMax.x * uScale, v0 + rt.anchorMax.y * vScale);
     }
 
     private void OnDisable()
@@ -63,9 +114,9 @@ public class NoirWeatherEffects : MonoBehaviour
             // Kilat kedua + suara petir
             SetAlpha(lightningFlashOverlay, 0.42f);
             SetAlpha(lightningBoltImage, 0.85f);
-            if (thunderClip != null && AudioManager.Instance != null)
+            if (AudioManager.Instance != null)
             {
-                AudioManager.Instance.PlaySFX(thunderClip);
+                AudioManager.Instance.PlayThunderSFX(thunderClip);
             }
             yield return new WaitForSecondsRealtime(0.08f);
 

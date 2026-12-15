@@ -32,10 +32,47 @@ public static class MainMenuTrialBuilder
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
         Scene active = SceneManager.GetActiveScene();
-        if (!active.IsValid() || active.name != "MainMenu_Trial") return;
+        if (!active.IsValid()) return;
 
+        // Jangan pernah menimpa MainMenuCanvas yang sudah ada / sudah disesuaikan user.
         if (GameObject.Find("MainMenuCanvas") != null) return;
-        BuildTrialScene();
+
+        if (active.name == "MainMenu_Trial")
+        {
+            BuildTrialScene();
+        }
+    }
+
+    [MenuItem("FORENSIC 00:00/Export MainMenu Package (.unitypackage)")]
+    public static void ExportMainMenuPackage()
+    {
+        string savePath = EditorUtility.SaveFilePanel(
+            "Export MainMenu Update Package",
+            "",
+            "MainMenu_Update",
+            "unitypackage"
+        );
+        if (string.IsNullOrEmpty(savePath)) return;
+
+        var paths = new List<string>();
+        void AddIfExists(string p)
+        {
+            if (System.IO.File.Exists(p) || System.IO.Directory.Exists(p))
+                paths.Add(p);
+        }
+
+        AddIfExists("Assets/Scenes/MainMenu.unity");
+        AddIfExists("Assets/Scripts");
+        AddIfExists("Assets/script/ZetcilARCapture.cs");
+        AddIfExists("Assets/Sprites");
+        AddIfExists("Assets/Audio/SFX");
+        AddIfExists("Assets/Resources/Font");
+
+        AssetDatabase.ExportPackage(
+            paths.ToArray(),
+            savePath,
+            ExportPackageOptions.Recurse | ExportPackageOptions.Interactive
+        );
     }
 
     [MenuItem("FORENSIC 00:00/Rebuild Persona 5 x LA Noire in MainMenu_Trial")]
@@ -56,25 +93,86 @@ public static class MainMenuTrialBuilder
         BuildTrialScene();
     }
 
+    [MenuItem("FORENSIC 00:00/Apply Persona 5 x LA Noire to MainMenu (Main)")]
+    public static void OpenAndApplyToMainMenu()
+    {
+        string mainMenuPath = "Assets/Scenes/MainMenu.unity";
+        if (!System.IO.File.Exists(mainMenuPath))
+        {
+            Debug.LogError("[MainMenuTrialBuilder] Assets/Scenes/MainMenu.unity tidak ditemukan.");
+            return;
+        }
+
+        string backupPath = "Assets/Scenes/MainMenu_Backup.unity";
+        if (!System.IO.File.Exists(backupPath))
+        {
+            System.IO.File.Copy(mainMenuPath, backupPath);
+            AssetDatabase.Refresh();
+            Debug.Log("[MainMenuTrialBuilder] Backup scene asli dibuat di Assets/Scenes/MainMenu_Backup.unity");
+        }
+
+        Scene active = SceneManager.GetActiveScene();
+        if (!active.IsValid() || active.name != "MainMenu")
+        {
+            EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo();
+            EditorSceneManager.OpenScene(mainMenuPath, OpenSceneMode.Single);
+        }
+
+        BuildIntoActiveScene(isMainMenu: true);
+    }
+
     private static void BuildTrialScene()
     {
         Scene trialScene = SceneManager.GetActiveScene();
         if (!trialScene.IsValid() || trialScene.name != "MainMenu_Trial") return;
+        BuildIntoActiveScene(isMainMenu: false);
+    }
 
-        GameObject oldCanvas = GameObject.Find("MainMenuCanvas");
-        if (oldCanvas != null) Object.DestroyImmediate(oldCanvas);
+    private static void BuildIntoActiveScene(bool isMainMenu)
+    {
+        Scene targetScene = SceneManager.GetActiveScene();
+        if (!targetScene.IsValid()) return;
+
+        GameObject preservedPanduan = null, preservedAbout = null, preservedSettings = null;
+        foreach (GameObject root in targetScene.GetRootGameObjects())
+        {
+            if (root.name != "MainMenuCanvas") continue;
+            if (isMainMenu)
+            {
+                if (preservedPanduan == null)
+                {
+                    Transform p = root.transform.Find("Modal_Panduan");
+                    if (p != null) { p.SetParent(null, false); preservedPanduan = p.gameObject; }
+                }
+                if (preservedAbout == null)
+                {
+                    Transform a = root.transform.Find("Modal_Tim");
+                    if (a != null) { a.SetParent(null, false); preservedAbout = a.gameObject; }
+                }
+                if (preservedSettings == null)
+                {
+                    Transform s = root.transform.Find("Modal_Settings");
+                    if (s != null) { s.SetParent(null, false); preservedSettings = s.gameObject; }
+                }
+            }
+            Object.DestroyImmediate(root);
+        }
 
         Camera cam = Camera.main ?? Object.FindAnyObjectByType<Camera>();
-        if (cam != null)
+        if (cam == null)
         {
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = ColorNoir;
+            GameObject camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
+            camGo.tag = "MainCamera";
+            SceneManager.MoveGameObjectToScene(camGo, targetScene);
+            cam = camGo.GetComponent<Camera>();
         }
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = ColorNoir;
 
         if (Object.FindAnyObjectByType<EventSystem>() == null)
         {
             GameObject es = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
-            SceneManager.MoveGameObjectToScene(es, trialScene);
+            SceneManager.MoveGameObjectToScene(es, targetScene);
         }
 
         // Load real on-disk SDF font assets agar tersimpan permanen di scene
@@ -97,6 +195,7 @@ public static class MainMenuTrialBuilder
 
         // 1. Root Canvas (1920 x 1080)
         GameObject canvasObj = new GameObject("MainMenuCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        new GameObject("P5_Build_v6").transform.SetParent(canvasObj.transform, false);
         Canvas canvas = canvasObj.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
 
@@ -192,36 +291,34 @@ public static class MainMenuTrialBuilder
         goldRt.localRotation = Quaternion.Euler(0f, 0f, -12f);
         goldRazor.GetComponent<Image>().raycastTarget = false;
 
-        // 4. Editorial Noir x Persona 5 Title Block (Kiri Atas)
+        // 4. Judul Bertumpuk FORENSIC / 00:00 (Kiri Atas)
         GameObject titleGroup = new GameObject("TitleGroup_NoirP5", typeof(RectTransform), typeof(FloatingTitleEffect));
         titleGroup.transform.SetParent(canvasObj.transform, false);
         RectTransform tgRt = titleGroup.GetComponent<RectTransform>();
         tgRt.anchorMin = new Vector2(0f, 1f);
         tgRt.anchorMax = new Vector2(0f, 1f);
         tgRt.pivot = new Vector2(0f, 1f);
-        tgRt.anchoredPosition = new Vector2(88f, -68f);
-        tgRt.sizeDelta = new Vector2(760f, 240f);
+        tgRt.anchoredPosition = new Vector2(88f, -64f);
+        tgRt.sizeDelta = new Vector2(560f, 290f);
 
         TMP_Text caseTag = CreateTMP("CaseTag", titleGroup.transform, monoFont, "CASEFILE // INSTALASI FORENSIK • 02:45 WIB", 16f, FontStyles.Bold, ColorGold, TextAlignmentOptions.Left);
-        SetTopLeft(caseTag.rectTransform, new Vector2(4f, 0f), new Vector2(680f, 26f));
+        SetTopLeft(caseTag.rectTransform, new Vector2(4f, 0f), new Vector2(540f, 24f));
 
-        TMP_Text forensicShadow = CreateTMP("FORENSIC_Shadow", titleGroup.transform, displayFont, "FORENSIC", 112f, FontStyles.Bold, new Color(0f, 0f, 0f, 0.85f), TextAlignmentOptions.Left);
-        SetTopLeft(forensicShadow.rectTransform, new Vector2(6f, -28f), new Vector2(480f, 118f));
+        TMP_Text forensicShadow = CreateTMP("FORENSIC_Shadow", titleGroup.transform, monoFont, "FORENSIC", 122f, FontStyles.Bold, new Color(0f, 0f, 0f, 0.85f), TextAlignmentOptions.Left);
+        SetTopLeft(forensicShadow.rectTransform, new Vector2(5f, -29f), new Vector2(520f, 118f));
 
-        TMP_Text forensicTxt = CreateTMP("FORENSIC_Main", titleGroup.transform, displayFont, "FORENSIC", 112f, FontStyles.Bold, ColorCream, TextAlignmentOptions.Left);
-        SetTopLeft(forensicTxt.rectTransform, new Vector2(0f, -22f), new Vector2(480f, 118f));
+        TMP_Text forensicTxt = CreateTMP("FORENSIC_Main", titleGroup.transform, monoFont, "FORENSIC", 122f, FontStyles.Bold, ColorCream, TextAlignmentOptions.Left);
+        SetTopLeft(forensicTxt.rectTransform, new Vector2(0f, -24f), new Vector2(520f, 118f));
 
-        GameObject zeroBadge = CreateImage("Badge_0000", titleGroup.transform, titleBadge, Color.white);
-        RectTransform zbRt = zeroBadge.GetComponent<RectTransform>();
-        SetTopLeft(zbRt, new Vector2(428f, -38f), new Vector2(246f, 88f));
-        zbRt.localRotation = Quaternion.Euler(0f, 0f, -3.5f);
+        TMP_Text zeroShadow = CreateTMP("Zero_Shadow", titleGroup.transform, monoFont, "00:00", 112f, FontStyles.Bold, new Color(0f, 0f, 0f, 0.85f), TextAlignmentOptions.Left);
+        SetTopLeft(zeroShadow.rectTransform, new Vector2(5f, -133f), new Vector2(420f, 108f));
 
-        TMP_Text zeroTxt = CreateTMP("Text_0000", zeroBadge.transform, monoFont, "00:00", 56f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
-        StretchFull(zeroTxt.rectTransform);
+        TMP_Text zeroTxt = CreateTMP("Text_0000", titleGroup.transform, monoFont, "00:00", 112f, FontStyles.Bold, ColorCrimson, TextAlignmentOptions.Left);
+        SetTopLeft(zeroTxt.rectTransform, new Vector2(0f, -128f), new Vector2(420f, 108f));
         zeroTxt.gameObject.AddComponent<GlitchTextEffect>();
 
         TMP_Text subTxt = CreateTMP("Subtitle", titleGroup.transform, monoFont, "THE CASEFILES  //  TACTILE NOIR INVESTIGATION", 18f, FontStyles.Bold, new Color(0.85f, 0.83f, 0.78f, 0.9f), TextAlignmentOptions.Left);
-        SetTopLeft(subTxt.rectTransform, new Vector2(4f, -142f), new Vector2(720f, 30f));
+        SetTopLeft(subTxt.rectTransform, new Vector2(4f, -242f), new Vector2(540f, 28f));
 
         // 5. Persona 5 Staggered Diagonal Menu Stack (Kanan Tengah — 4 Tombol Utama)
         GameObject menuPanel = new GameObject("MenuPanel", typeof(RectTransform));
@@ -316,20 +413,54 @@ public static class MainMenuTrialBuilder
         footerNoir.rectTransform.sizeDelta = new Vector2(780f, 24f);
         footerNoir.raycastTarget = false;
 
-        // 8. Salin Modal & _AudioManager dari MainMenu.unity
-        CopyModalsAndAudioFromMainMenu(
-            trialScene,
-            canvasObj.transform,
-            out GameObject modalPanduan,
-            out GameObject modalAbout,
-            out GameObject modalSettings,
-            out Button btnClosePanduan,
-            out Button btnCloseAbout,
-            out Button btnCloseSettings,
-            out Slider sliderBgm,
-            out Slider sliderSfx,
-            out Toggle toggleMute
-        );
+        // 8. Siapkan Modal & _AudioManager
+        GameObject modalPanduan = null, modalAbout = null, modalSettings = null;
+        Button btnClosePanduan = null, btnCloseAbout = null, btnCloseSettings = null;
+        Slider sliderBgm = null, sliderSfx = null;
+        Toggle toggleMute = null;
+
+        if (isMainMenu)
+        {
+            if (preservedPanduan != null)
+            {
+                preservedPanduan.transform.SetParent(canvasObj.transform, false);
+                preservedPanduan.SetActive(false);
+                modalPanduan = preservedPanduan;
+            }
+            if (preservedAbout != null)
+            {
+                preservedAbout.transform.SetParent(canvasObj.transform, false);
+                preservedAbout.SetActive(false);
+                modalAbout = preservedAbout;
+            }
+            if (preservedSettings != null)
+            {
+                preservedSettings.transform.SetParent(canvasObj.transform, false);
+                preservedSettings.SetActive(false);
+                modalSettings = preservedSettings;
+            }
+            ExtractModalControls(
+                modalPanduan, modalAbout, modalSettings,
+                out btnClosePanduan, out btnCloseAbout, out btnCloseSettings,
+                out sliderBgm, out sliderSfx, out toggleMute
+            );
+        }
+        else
+        {
+            CopyModalsAndAudioFromMainMenu(
+                targetScene,
+                canvasObj.transform,
+                out modalPanduan,
+                out modalAbout,
+                out modalSettings,
+                out btnClosePanduan,
+                out btnCloseAbout,
+                out btnCloseSettings,
+                out sliderBgm,
+                out sliderSfx,
+                out toggleMute
+            );
+        }
 
         // 9. Hubungkan MainMenuController
         MainMenuController mmc = canvasObj.AddComponent<MainMenuController>();
@@ -354,9 +485,57 @@ public static class MainMenuTrialBuilder
         WireRulesAndProposalsInTrial(canvasObj, btnUsulan, bodyFont, displayFont, monoFont, bladePrimary, bladeSecondary, bladeSecondaryHover);
         StyleModalsPersona5(modalPanduan, modalAbout, modalSettings, btnClosePanduan, btnCloseAbout, btnCloseSettings, displayFont, monoFont);
 
-        EditorSceneManager.MarkSceneDirty(trialScene);
-        EditorSceneManager.SaveScene(trialScene);
-        Debug.Log("[MainMenuTrialBuilder] UI Persona 5 x L.A. Noire berhasil dibangun di MainMenu_Trial.unity!");
+        EditorSceneManager.MarkSceneDirty(targetScene);
+        EditorSceneManager.SaveScene(targetScene);
+        Debug.Log($"[MainMenuTrialBuilder] UI Persona 5 x L.A. Noire berhasil dibangun di {targetScene.name}.unity!");
+    }
+
+    private static void ExtractModalControls(
+        GameObject modalPanduan,
+        GameObject modalAbout,
+        GameObject modalSettings,
+        out Button btnClosePanduan,
+        out Button btnCloseAbout,
+        out Button btnCloseSettings,
+        out Slider sliderBgm,
+        out Slider sliderSfx,
+        out Toggle toggleMute)
+    {
+        btnClosePanduan = null;
+        btnCloseAbout = null;
+        btnCloseSettings = null;
+        sliderBgm = null;
+        sliderSfx = null;
+        toggleMute = null;
+
+        if (modalPanduan != null)
+        {
+            Transform cp = FindRecursive(modalPanduan.transform, "Btn_CloseAbout") ?? FindRecursive(modalPanduan.transform, "Btn_Kembali");
+            if (cp == null)
+            {
+                foreach (Button b in modalPanduan.GetComponentsInChildren<Button>(true))
+                {
+                    if (b.name.Contains("Close") || b.name.Contains("Kembali")) { cp = b.transform; break; }
+                }
+            }
+            if (cp != null) btnClosePanduan = cp.GetComponent<Button>();
+        }
+        if (modalAbout != null)
+        {
+            Transform ct = FindRecursive(modalAbout.transform, "Btn_CloseTIm");
+            if (ct != null) btnCloseAbout = ct.GetComponent<Button>();
+        }
+        if (modalSettings != null)
+        {
+            Transform cs = FindRecursive(modalSettings.transform, "Btn_CloseSettings");
+            if (cs != null) btnCloseSettings = cs.GetComponent<Button>();
+            Transform sBgm = FindRecursive(modalSettings.transform, "SliderBGM");
+            if (sBgm != null) sliderBgm = sBgm.GetComponent<Slider>();
+            Transform sSfx = FindRecursive(modalSettings.transform, "SliderSFX");
+            if (sSfx != null) sliderSfx = sSfx.GetComponent<Slider>();
+            Transform tMute = FindRecursive(modalSettings.transform, "Toggle");
+            if (tMute != null) toggleMute = tMute.GetComponent<Toggle>();
+        }
     }
 
     private static Button CreateP5BladeButton(
@@ -456,7 +635,8 @@ public static class MainMenuTrialBuilder
         sliderSfx = null;
         toggleMute = null;
 
-        string mainMenuPath = "Assets/Scenes/MainMenu.unity";
+        string backupPath = "Assets/Scenes/MainMenu_Backup.unity";
+        string mainMenuPath = System.IO.File.Exists(backupPath) ? backupPath : "Assets/Scenes/MainMenu.unity";
         if (!System.IO.File.Exists(mainMenuPath)) return;
 
         Scene srcScene = EditorSceneManager.OpenScene(mainMenuPath, OpenSceneMode.Additive);
@@ -661,25 +841,29 @@ public static class MainMenuTrialBuilder
         GameObject inner = CreateImage("PaperBody", frame.transform, null, paper);
         StretchFull(inner.GetComponent<RectTransform>(), 6f);
 
-        GameObject closeGo = CreateImage("Btn_CloseUsulan", inner.transform, null, ColorCrimson);
+        Sprite kembaliSpr = LoadSprite("Assets/Sprites/Kembali 1.png");
+        GameObject closeGo = CreateImage("Btn_CloseUsulan", frame.transform, kembaliSpr, kembaliSpr != null ? Color.white : ColorCream);
         RectTransform cRt = closeGo.GetComponent<RectTransform>();
-        cRt.anchorMin = new Vector2(1f, 1f);
-        cRt.anchorMax = new Vector2(1f, 1f);
-        cRt.pivot = new Vector2(1f, 1f);
-        cRt.anchoredPosition = new Vector2(-22f, -18f);
-        cRt.sizeDelta = new Vector2(46f, 46f);
-        cRt.localRotation = Quaternion.Euler(0f, 0f, 3f);
+        cRt.anchorMin = new Vector2(0f, 1f);
+        cRt.anchorMax = new Vector2(0f, 1f);
+        cRt.pivot = new Vector2(0f, 0f);
+        cRt.anchoredPosition = new Vector2(6f, 14f);
+        cRt.sizeDelta = new Vector2(186f, 64f);
+        closeGo.GetComponent<Image>().preserveAspect = true;
         btnClose = closeGo.AddComponent<Button>();
-        TMP_Text xTxt = CreateTMP("X", closeGo.transform, displayFont, "X", 24f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
-        StretchFull(xTxt.rectTransform);
-        AddModalButtonHover(closeGo, xTxt, Color.white, ColorGold, 1.1f, -4f);
+        if (kembaliSpr == null)
+        {
+            TMP_Text kTxt = CreateTMP("Label", closeGo.transform, displayFont, "KEMBALI", 22f, FontStyles.Bold, ColorInk, TextAlignmentOptions.Center);
+            StretchFull(kTxt.rectTransform);
+        }
+        AddModalButtonHover(closeGo, null, Color.white, Color.white, 1.04f, 0f, Vector2.zero);
 
         GameObject container = new GameObject("FormContainer", typeof(RectTransform));
         container.transform.SetParent(inner.transform, false);
         StretchFull(container.GetComponent<RectTransform>(), 32f);
 
         TMP_Text title = CreateTMP("Title", container.transform, displayFont, "USULAN PERUBAHAN PERATURAN", 32f, FontStyles.Bold, ColorInk, TextAlignmentOptions.TopLeft);
-        SetTopStretch(title.rectTransform, Vector2.zero, new Vector2(-60f, 40f));
+        SetTopStretch(title.rectTransform, Vector2.zero, new Vector2(0f, 40f));
 
         TMP_Text sub = CreateTMP("Sub", container.transform, bodyFont, "Pilih peraturan dari daftar resmi, lalu kirim saran Anda ke admin web.", 15f, FontStyles.Normal, ColorMuted, TextAlignmentOptions.TopLeft);
         SetTopStretch(sub.rectTransform, new Vector2(0f, -42f), new Vector2(0f, 24f));
@@ -839,6 +1023,13 @@ public static class MainMenuTrialBuilder
 
         Image bgImg = modal.GetComponent<Image>();
         if (bgImg != null) bgImg.color = new Color(0.03f, 0.03f, 0.045f, 0.93f);
+
+        string[] oldDecor = { "P5_ModalSlash", "P5_ModalRazor", "P5_DropShadow", "P5_ModalHeaderRibbon" };
+        foreach (string dn in oldDecor)
+        {
+            Transform old = FindRecursive(modal.transform, dn);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+        }
 
         GameObject slash = CreateImage("P5_ModalSlash", modal.transform, null, new Color(ColorCrimson.r, ColorCrimson.g, ColorCrimson.b, 0.85f));
         slash.transform.SetAsFirstSibling();

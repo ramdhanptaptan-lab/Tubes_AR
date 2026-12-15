@@ -27,21 +27,8 @@ public static class RulesAndProposalUISetup
 
     private static void TryAutoSetup()
     {
-        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-
-        Scene active = SceneManager.GetActiveScene();
-        if (!active.IsValid() || active.name != "MainMenu") return;
-
-        // Bersihkan sisa objek Feedback lama kalau masih ada
-        GameObject oldBtn = GameObject.Find("Btn_Feedback");
-        if (oldBtn != null) Object.DestroyImmediate(oldBtn);
-        GameObject oldModal = GameObject.Find("Modal_Feedback");
-        if (oldModal != null) Object.DestroyImmediate(oldModal);
-
-        if (GameObject.Find("Btn_Usulan") != null && GameObject.Find("Modal_Usulan") != null && GameObject.Find("PanduanDynamicBox") != null)
-            return;
-
-        SetupUI();
+        // Dinonaktifkan agar tidak bentrok dengan MainMenuTrialBuilder (Persona 5 x L.A. Noire).
+        return;
     }
 
     [MenuItem("FORENSIC 00:00/Setup Rules & Proposal UI in MainMenu")]

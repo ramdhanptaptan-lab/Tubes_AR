@@ -63,8 +63,8 @@ public class SplashSequenceController : MonoBehaviour
             yield return StartCoroutine(FadeCanvasGroup(clientLogo, 1f, 0f, fadeOutDuration));
         }
 
-        // Pindah otomatis ke scene MainMenu
-        SceneManager.LoadScene(nextSceneName);
+        // Pindah otomatis ke scene MainMenu dengan fade transition
+        SceneFadeTransition.LoadScene(nextSceneName);
     }
 
     private IEnumerator FadeCanvasGroup(CanvasGroup cg, float from, float to, float duration)

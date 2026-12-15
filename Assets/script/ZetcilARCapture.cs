@@ -55,7 +55,7 @@ public class ZetcilARCapture : MonoBehaviour
     public void GoBack()
     {
         if (!string.IsNullOrEmpty(backSceneName))
-            SceneManager.LoadScene(backSceneName);
+            SceneFadeTransition.LoadScene(backSceneName);
         else
             Application.Quit();
     }
